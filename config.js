@@ -20,6 +20,10 @@ export const CONFIG = {
   // SHA-256 of each admin's Google email (lower case). Only these accounts can open admin.html.
   ADMIN_EMAIL_SHA256: ['c41aeaa00af033c823c646c70412aaeed2d4f32c2e9a81345eb3c0ed3ae77b64'],
 
+  // Private photo server (Google Apps Script web app URL). When set, guests never touch Drive directly
+  // and the Drive folder can stay private. See server/README.md.
+  PHOTO_SERVER: '',
+
   INDEX_FILE_NAME: 'faces-index.json',
   DRIVE_API: 'https://www.googleapis.com/drive/v3',
   MODELS_URL: './models',

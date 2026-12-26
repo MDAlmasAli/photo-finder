@@ -42,6 +42,7 @@ export function signIn(prompt = '') {
   });
 }
 
+export const accessToken = () => (signedIn() ? token.v : '');
 export const email = () => (signedIn() ? token.email : '');
 
 async function sha256(t) {

@@ -2,6 +2,7 @@ import { CONFIG } from '../config.js';
 import { listFolder, fetchFile, fetchJson, thumbUrl, viewUrl, parseFolderId, keyMissing } from './drive.js';
 import { loadModels, loadImage, selfieFace, matchPhotos } from './faces.js';
 import { $, show, hide, saveBlob, loadScript, humanSize } from './ui.js';
+import * as server from './server.js';
 
 const params = new URLSearchParams(location.search);
 const folderId = parseFolderId(params.get('f') || CONFIG.DEFAULT_FOLDER_ID);
@@ -20,6 +21,8 @@ let level = 'normal';
 let shown = [];
 let viewerAt = 0;
 const picked = new Set();
+const SERVER = server.useServer();
+let hits = [];
 
 $('#title').textContent = title;
 document.title = title;
@@ -32,7 +35,32 @@ function fail(msg) {
   show(box);
 }
 
+async function startServer() {
+  if (!folderId) return fail('This link has no photo folder. Please scan the QR code again.');
+  try {
+    const models = loadModels();
+    $('#statusText').textContent = 'Getting the photos ready…';
+    const ev = await server.info(folderId);
+    if (!ev.ready) return fail('The photos are not ready for searching yet. Please try again a little later.');
+    totalPhotos = ev.total;
+    if (ev.newer > 0) {
+      $('#newNote').textContent = ev.newer === 1 ? '1 newer photo is not searchable yet.' : `${ev.newer} newer photos are not searchable yet.`;
+      show('#newNote');
+    }
+    $('#statusText').textContent = 'Loading the face finder…';
+    await models;
+    hide('#status');
+    $('#photoCount').textContent = `${totalPhotos} photos to search`;
+    $('#viewerDrive').hidden = true;
+    show('#selfieStep');
+  } catch (e) {
+    console.error(e);
+    fail(e.message || 'Something went wrong. Please reload the page.');
+  }
+}
+
 async function start() {
+  if (SERVER) return startServer();
   if (keyMissing()) return fail('This page is not set up yet: the Google API key is missing in config.js.');
   if (!folderId) return fail('This link has no photo folder. Please scan the QR code again.');
   try {
@@ -105,6 +133,10 @@ async function onSelfie(e) {
     $('#workingText').textContent = `Looking through ${totalPhotos} photos…`;
     await new Promise(r => setTimeout(r, 30));
     selfie = face.d;
+    if (SERVER) {
+      const r = await server.match(folderId, selfie);
+      hits = r.photos.map(p => ({ l: p.l, item: { id: p.id, x: p.x, t: p.t }, file: { id: p.id, path: p.n, name: p.n.split('/').pop(), size: p.size } }));
+    }
     hide('#working');
     render();
     show('#results');
@@ -127,7 +159,7 @@ function cropFace(canvas, box) {
 }
 
 function render() {
-  shown = matchPhotos(photos, selfie, LEVELS[level]);
+  shown = SERVER ? hits.filter(p => p.l <= Object.keys(LEVELS).indexOf(level)) : matchPhotos(photos, selfie, LEVELS[level]);
   shown.sort((a, b) => a.file.path.localeCompare(b.file.path, undefined, { numeric: true }));
   const n = shown.length;
   $('#resultTitle').textContent = n ? `We found ${n} photo${n > 1 ? 's' : ''} of you` : 'No photos found yet';
@@ -148,7 +180,8 @@ function render() {
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
     img.alt = p.file.name;
-    img.src = thumbUrl(p.file, 500);
+    if (SERVER) server.thumb(p.item, 500).then(u => { img.src = u; }).catch(() => t.classList.add('noimg'));
+    else img.src = thumbUrl(p.file, 500);
     img.onclick = () => openViewer(i);
     const pick = document.createElement('button');
     pick.className = 'pick';
@@ -181,7 +214,11 @@ function updatePicks() {
 function openViewer(i) {
   viewerAt = (i + shown.length) % shown.length;
   const p = shown[viewerAt];
-  $('#viewerImg').src = thumbUrl(p.file, 1600);
+  if (SERVER) {
+    $('#viewerImg').removeAttribute('src');
+    server.thumb(p.item, 500).then(u => { if (shown[viewerAt] === p && !$('#viewerImg').src) $('#viewerImg').src = u; }).catch(() => { });
+    server.thumb(p.item, 1600).then(u => { if (shown[viewerAt] === p) $('#viewerImg').src = u; }).catch(() => { });
+  } else $('#viewerImg').src = thumbUrl(p.file, 1600);
   $('#viewerName').textContent = `${viewerAt + 1} / ${shown.length}`;
   $('#viewerDrive').href = viewUrl(p.file);
   show('#viewer');
@@ -195,15 +232,18 @@ function closeViewer() {
   document.body.classList.remove('noscroll');
 }
 
+const getOriginal = p => (SERVER ? server.original(p.item) : fetchFile(p.file.id));
+
 async function downloadOne() {
   const p = shown[viewerAt];
   const btn = $('#viewerDl');
   btn.disabled = true;
   btn.textContent = 'Downloading…';
   try {
-    saveBlob(await fetchFile(p.file.id), p.file.name);
+    saveBlob(await getOriginal(p), p.file.name);
   } catch (e) {
-    window.open(viewUrl(p.file), '_blank', 'noopener');
+    if (SERVER) alert(e.message || 'Download failed. Try again.');
+    else window.open(viewUrl(p.file), '_blank', 'noopener');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Download original';
@@ -218,7 +258,7 @@ async function downloadPicked() {
   try {
     if (list.length === 1) {
       $('#zipStatus').textContent = 'Getting the original photo…';
-      saveBlob(await fetchFile(list[0].file.id), list[0].file.name);
+      saveBlob(await getOriginal(list[0]), list[0].file.name);
       $('#zipStatus').textContent = 'Done. Check your downloads.';
       return;
     }
@@ -232,7 +272,7 @@ async function downloadPicked() {
       let name = list[i].file.name;
       while (names.has(name)) name = name.replace(/(\.\w+)?$/, '_1$1');
       names.add(name);
-      zip.file(name, await fetchFile(list[i].file.id));
+      zip.file(name, await getOriginal(list[i]));
     }
     $('#zipStatus').textContent = 'Making the zip file…';
     const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
@@ -240,7 +280,7 @@ async function downloadPicked() {
     $('#zipStatus').textContent = 'Done. Check your downloads.';
   } catch (e) {
     console.error(e);
-    $('#zipStatus').textContent = 'Download stopped. Google Drive may be busy: try again in a while, or open the photo in Drive.';
+    $('#zipStatus').textContent = SERVER ? 'Download stopped. The photo server may be busy: try again in a while.' : 'Download stopped. Google Drive may be busy: try again in a while, or open the photo in Drive.';
   } finally {
     btn.disabled = false;
     updatePicks();

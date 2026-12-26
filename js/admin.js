@@ -1,9 +1,9 @@
 import { CONFIG } from '../config.js';
-import { listFolder, fetchFile, fetchJson, thumbUrl, parseFolderId, keyMissing } from './drive.js';
+import { listFolder, fetchFile, fetchJson, thumbUrl, parseFolderId, keyMissing, setAuth } from './drive.js';
 import { loadModels, loadImage, facesInPhoto, encode } from './faces.js';
 import { $, show, hide, saveBlob, humanTime } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
-import { canSave, signedIn, signIn, saveIndex, prepare, isAdmin, email, signOut } from './gsave.js';
+import { canSave, signedIn, signIn, saveIndex, prepare, isAdmin, email, signOut, accessToken } from './gsave.js';
 
 const state = {
   folderId: '',
@@ -217,6 +217,8 @@ async function saveToDrive() {
 }
 
 function unlock() {
+  setAuth(accessToken);
+  hide('#keyWarn');
   hide('#gate');
   show('#adminBody');
   show('#driveSave');

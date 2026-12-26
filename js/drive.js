@@ -10,12 +10,17 @@ export function parseFolderId(text) {
 }
 
 export function keyMissing() {
+  if (authToken && authToken()) return false;
   return !CONFIG.API_KEY || CONFIG.API_KEY.startsWith('PASTE_');
 }
 
+let authToken = null;
+export const setAuth = fn => { authToken = fn; };
+
 async function api(path, params) {
-  const q = new URLSearchParams({ ...params, key: CONFIG.API_KEY });
-  const res = await fetch(`${CONFIG.DRIVE_API}/${path}?${q}`);
+  const tok = authToken && authToken();
+  const q = new URLSearchParams(tok ? params : { ...params, key: CONFIG.API_KEY });
+  const res = await fetch(`${CONFIG.DRIVE_API}/${path}?${q}`, tok ? { headers: { Authorization: `Bearer ${tok}` } } : {});
   if (!res.ok) throw await driveError(res);
   return res;
 }
