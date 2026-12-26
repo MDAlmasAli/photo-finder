@@ -8,19 +8,32 @@ let token = null;
 export const canSave = () => !!CONFIG.OAUTH_CLIENT_ID;
 export const signedIn = () => !!token && token.exp > Date.now();
 
-export async function signIn(prompt = '') {
+let pending = null;
+
+export async function prepare() {
   if (!window.google?.accounts?.oauth2) await loadScript('https://accounts.google.com/gsi/client');
+  client ??= google.accounts.oauth2.initTokenClient({
+    client_id: CONFIG.OAUTH_CLIENT_ID,
+    scope: SCOPE,
+    callback: r => {
+      const p = pending; pending = null;
+      if (r.error) return p?.reject(new Error(r.error_description || r.error));
+      token = { v: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000 };
+      p?.resolve();
+    },
+    error_callback: e => {
+      const p = pending; pending = null;
+      const msg = e.type === 'popup_failed_to_open' ? 'the sign-in window was blocked. Allow pop-ups for this site and try again'
+        : e.type === 'popup_closed' ? 'the sign-in window was closed' : (e.message || e.type);
+      p?.reject(new Error(msg));
+    },
+  });
+}
+
+export function signIn(prompt = '') {
+  if (!client) return prepare().then(() => signIn(prompt));
   return new Promise((resolve, reject) => {
-    client = google.accounts.oauth2.initTokenClient({
-      client_id: CONFIG.OAUTH_CLIENT_ID,
-      scope: SCOPE,
-      callback: r => {
-        if (r.error) return reject(new Error(r.error_description || r.error));
-        token = { v: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000 };
-        resolve();
-      },
-      error_callback: e => reject(new Error(e.message || e.type || 'Sign-in was closed')),
-    });
+    pending = { resolve, reject };
     client.requestAccessToken({ prompt });
   });
 }

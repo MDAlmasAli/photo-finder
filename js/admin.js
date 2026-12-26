@@ -3,7 +3,7 @@ import { listFolder, fetchFile, fetchJson, thumbUrl, parseFolderId, keyMissing }
 import { loadModels, loadImage, facesInPhoto, encode } from './faces.js';
 import { $, show, hide, saveBlob, humanTime } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
-import { canSave, signedIn, signIn, saveIndex } from './gsave.js';
+import { canSave, signedIn, signIn, saveIndex, prepare } from './gsave.js';
 
 const state = {
   folderId: '',
@@ -218,8 +218,12 @@ async function saveToDrive() {
 
 if (canSave()) {
   show('#driveSave');
+  $('#signBtn').disabled = true;
+  prepare().then(() => { $('#signBtn').disabled = false; })
+    .catch(() => { $('#driveSaveInfo').textContent = 'Google sign-in could not load. Turn off ad blockers for this site and reload.'; });
   $('#manualHint').hidden = true;
   $('#signBtn').onclick = async () => {
+    $('#driveSaveInfo').textContent = 'A Google sign-in window is opening…';
     try {
       await signIn('consent');
       $('#signBtn').textContent = 'Signed in';
