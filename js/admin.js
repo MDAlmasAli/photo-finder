@@ -3,6 +3,7 @@ import { listFolder, fetchFile, fetchJson, thumbUrl, parseFolderId, keyMissing }
 import { loadModels, loadImage, facesInPhoto, encode } from './faces.js';
 import { $, show, hide, saveBlob, humanTime } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
+import { canSave, signedIn, signIn, saveIndex } from './gsave.js';
 
 const state = {
   folderId: '',
@@ -44,6 +45,7 @@ function updateSave() {
   const n = state.entries.size;
   const faces = [...state.entries.values()].reduce((s, e) => s + e.f.length, 0);
   $('#saveBtn').disabled = !n;
+  $('#driveSaveBtn').disabled = !n || !signedIn();
   $('#saveInfo').textContent = n ? `${n} photos, ${faces} faces in the list` : '';
 }
 
@@ -172,8 +174,10 @@ async function run() {
   }
   const skipped = jobs.length - todo.length;
   $('#bar').style.width = '100%';
-  $('#progressText').textContent = `Done: ${done} photos scanned, ${faces} faces found` + (skipped ? `, ${skipped} already in the list` : '') + '. Now do step 3.';
+  $('#progressText').textContent = `Done: ${done} photos scanned, ${faces} faces found` + (skipped ? `, ${skipped} already in the list` : '') + '.';
   updateSave();
+  if (done && canSave() && signedIn() && $('#autoSave').checked) await saveToDrive();
+  else $('#progressText').textContent += ' Now do step 3.';
   lock?.release?.();
   state.running = false;
   $('#startBtn').disabled = false;
@@ -195,6 +199,39 @@ $('#saveBtn').onclick = () => {
   window.wpfLastIndex = idx;
   saveBlob(new Blob([JSON.stringify(idx)], { type: 'application/json' }), CONFIG.INDEX_FILE_NAME);
 };
+
+async function saveToDrive() {
+  if (!state.folderId) { $('#driveSaveInfo').textContent = 'Add the Drive folder link in step 1 first.'; return; }
+  if (!state.entries.size) return;
+  $('#driveSaveBtn').disabled = true;
+  $('#driveSaveInfo').textContent = 'Saving to Drive…';
+  try {
+    const idx = buildIndex();
+    window.wpfLastIndex = idx;
+    const r = await saveIndex(state.folderId, idx);
+    $('#driveSaveInfo').textContent = `Saved to Drive at ${new Date().toLocaleTimeString()}: ${r.replaced ? 'updated' : 'created'} ${r.name} with ${idx.photos.length} photos. Guests can search them now.`;
+  } catch (e) {
+    $('#driveSaveInfo').textContent = `Could not save to Drive: ${e.message}. You can download it below instead.`;
+  }
+  updateSave();
+}
+
+if (canSave()) {
+  show('#driveSave');
+  $('#manualHint').hidden = true;
+  $('#signBtn').onclick = async () => {
+    try {
+      await signIn('consent');
+      $('#signBtn').textContent = 'Signed in';
+      $('#signBtn').disabled = true;
+      $('#driveSaveInfo').textContent = 'Signed in. The face list will be saved to the folder.';
+    } catch (e) {
+      $('#driveSaveInfo').textContent = `Sign-in did not finish: ${e.message}`;
+    }
+    updateSave();
+  };
+  $('#driveSaveBtn').onclick = saveToDrive;
+}
 
 $('#startBtn').onclick = run;
 $('#pauseBtn').onclick = () => {

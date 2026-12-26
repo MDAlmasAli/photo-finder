@@ -162,3 +162,6 @@ summary { cursor: pointer; color: var(--cyan); font-weight: 600; }
 
 input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .foot a { color: var(--muted); }
+#driveSave .btn { margin: 0 8px 10px 0; }
+#driveSave label.check { display: block; margin: 4px 0 8px; }
+p.small { font-size: 13px; margin-top: 14px; }

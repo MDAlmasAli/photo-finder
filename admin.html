@@ -13,7 +13,7 @@
     <a class="brand" href="https://www.lucc.club/" rel="noopener"><b>LUCC</b> Leading University Computer Club</a>
     <p class="eyebrow">Event photo setup</p>
     <h1>Prepare an event</h1>
-    <p class="lead">Scan the faces once, upload one file to Drive, then share the QR code.</p>
+    <p class="lead">Scan the faces once, save the face list to Drive, then share the QR code.</p>
   </header>
 
   <main class="wrap">
@@ -70,8 +70,16 @@
 
     <section class="card">
       <h2><span class="num">3</span> Save the face list</h2>
-      <p class="muted">Download <b>faces-index.json</b> and upload it into the <b>same Drive folder</b> (top level, not a subfolder). If an old one is there, delete it first.</p>
-      <button id="saveBtn" class="btn btn-primary" disabled>Download faces-index.json</button>
+      <div id="driveSave" hidden>
+        <p class="muted">Sign in with the Google account that owns the folder. The face list then goes into the folder by itself when the scan finishes.</p>
+        <button id="signBtn" class="btn btn-primary">Sign in with Google</button>
+        <button id="driveSaveBtn" class="btn btn-primary" disabled>Save to Drive now</button>
+        <label class="check"><input type="checkbox" id="autoSave" checked> Save by itself when the scan finishes</label>
+        <p id="driveSaveInfo" class="muted"></p>
+        <p class="muted small">Or download it and upload it yourself:</p>
+      </div>
+      <p id="manualHint" class="muted">Download <b>faces-index.json</b> and upload it into the <b>same Drive folder</b> (top level, not a subfolder). If an old one is there, delete it first.</p>
+      <button id="saveBtn" class="btn" disabled>Download faces-index.json</button>
       <span id="saveInfo" class="muted"></span>
     </section>
 

@@ -14,6 +14,9 @@ export const CONFIG = {
   // Lower = stricter. guests can switch to Strict (-0.05) or Loose (+0.06).
   MATCH_THRESHOLD: 0.5,
 
+  // Optional: Google sign-in client ID so the admin page saves the face list to Drive by itself.
+  OAUTH_CLIENT_ID: '',
+
   INDEX_FILE_NAME: 'faces-index.json',
   DRIVE_API: 'https://www.googleapis.com/drive/v3',
   MODELS_URL: './models',
