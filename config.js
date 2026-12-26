@@ -17,6 +17,9 @@ export const CONFIG = {
   // Optional: Google sign-in client ID so the admin page saves the face list to Drive by itself.
   OAUTH_CLIENT_ID: '412023163321-m9vk383o8752oia9qth25bflducg702j.apps.googleusercontent.com',
 
+  // SHA-256 of each admin's Google email (lower case). Only these accounts can open admin.html.
+  ADMIN_EMAIL_SHA256: ['c41aeaa00af033c823c646c70412aaeed2d4f32c2e9a81345eb3c0ed3ae77b64'],
+
   INDEX_FILE_NAME: 'faces-index.json',
   DRIVE_API: 'https://www.googleapis.com/drive/v3',
   MODELS_URL: './models',

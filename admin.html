@@ -17,6 +17,15 @@
   </header>
 
   <main class="wrap">
+    <section id="gate" class="card gate" hidden>
+      <h2>Admin sign in</h2>
+      <p class="muted">Only LUCC admins can use this page. Sign in with your admin Google account.</p>
+      <button id="gateBtn" class="btn btn-primary" disabled>Sign in with Google</button>
+      <p id="gateInfo" class="muted"></p>
+    </section>
+
+    <div id="adminBody" hidden>
+    <p id="whoBar" class="who" hidden>Signed in as <b id="who"></b> <button id="signOutBtn" class="btn small">Sign out</button></p>
     <p id="keyWarn" class="card error" hidden>The Google API key is missing. Open <b>config.js</b> and paste your key first (see README).</p>
 
     <section class="card">
@@ -71,8 +80,7 @@
     <section class="card">
       <h2><span class="num">3</span> Save the face list</h2>
       <div id="driveSave" hidden>
-        <p class="muted">Sign in with the Google account that owns the folder. The face list then goes into the folder by itself when the scan finishes.</p>
-        <button id="signBtn" class="btn btn-primary">Sign in with Google</button>
+        <p class="muted">The face list goes into the Drive folder by itself when the scan finishes.</p>
         <button id="driveSaveBtn" class="btn btn-primary" disabled>Save to Drive now</button>
         <label class="check"><input type="checkbox" id="autoSave" checked> Save by itself when the scan finishes</label>
         <p id="driveSaveInfo" class="muted"></p>
@@ -98,6 +106,7 @@
         <a id="openGuest" class="btn" target="_blank" rel="noopener">Open guest page</a>
       </div>
     </section>
+      </div>
   </main>
   <script type="module" src="js/admin.js"></script>
 </body>

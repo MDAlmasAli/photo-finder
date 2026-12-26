@@ -3,7 +3,7 @@ import { listFolder, fetchFile, fetchJson, thumbUrl, parseFolderId, keyMissing }
 import { loadModels, loadImage, facesInPhoto, encode } from './faces.js';
 import { $, show, hide, saveBlob, humanTime } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
-import { canSave, signedIn, signIn, saveIndex, prepare } from './gsave.js';
+import { canSave, signedIn, signIn, saveIndex, prepare, isAdmin, email, signOut } from './gsave.js';
 
 const state = {
   folderId: '',
@@ -216,25 +216,45 @@ async function saveToDrive() {
   updateSave();
 }
 
-if (canSave()) {
+function unlock() {
+  hide('#gate');
+  show('#adminBody');
   show('#driveSave');
-  $('#signBtn').disabled = true;
-  prepare().then(() => { $('#signBtn').disabled = false; })
-    .catch(() => { $('#driveSaveInfo').textContent = 'Google sign-in could not load. Turn off ad blockers for this site and reload.'; });
   $('#manualHint').hidden = true;
-  $('#signBtn').onclick = async () => {
-    $('#driveSaveInfo').textContent = 'A Google sign-in window is opening…';
+  $('#who').textContent = email();
+  show('#whoBar');
+  updateSave();
+}
+
+async function gate() {
+  $('#adminBody').hidden = true;
+  show('#gate');
+  if (await isAdmin()) return unlock();
+  try {
+    await prepare();
+    $('#gateBtn').disabled = false;
+  } catch {
+    $('#gateInfo').textContent = 'Google sign-in could not load. Turn off ad blockers for this site and reload.';
+  }
+}
+
+if (canSave()) {
+  $('#gateBtn').onclick = async () => {
+    $('#gateInfo').textContent = 'A Google sign-in window is opening…';
     try {
-      await signIn('consent');
-      $('#signBtn').textContent = 'Signed in';
-      $('#signBtn').disabled = true;
-      $('#driveSaveInfo').textContent = 'Signed in. The face list will be saved to the folder.';
+      await signIn('select_account');
+      if (await isAdmin()) return unlock();
+      $('#gateInfo').textContent = `${email()} is not an admin for this page. Sign in with the admin account.`;
+      signOut();
     } catch (e) {
-      $('#driveSaveInfo').textContent = `Sign-in did not finish: ${e.message}`;
+      $('#gateInfo').textContent = `Sign-in did not finish: ${e.message}`;
     }
-    updateSave();
   };
+  $('#signOutBtn').onclick = () => { signOut(); location.reload(); };
   $('#driveSaveBtn').onclick = saveToDrive;
+  gate();
+} else {
+  show('#adminBody');
 }
 
 $('#startBtn').onclick = run;

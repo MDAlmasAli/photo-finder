@@ -1,9 +1,10 @@
 import { CONFIG } from '../config.js';
 import { loadScript } from './ui.js';
 
-const SCOPE = 'https://www.googleapis.com/auth/drive';
+const SCOPE = 'openid email https://www.googleapis.com/auth/drive';
+const KEY = 'wpf-admin-token';
 let client = null;
-let token = null;
+let token = JSON.parse(sessionStorage.getItem(KEY) || 'null');
 
 export const canSave = () => !!CONFIG.OAUTH_CLIENT_ID;
 export const signedIn = () => !!token && token.exp > Date.now();
@@ -19,7 +20,10 @@ export async function prepare() {
       const p = pending; pending = null;
       if (r.error) return p?.reject(new Error(r.error_description || r.error));
       token = { v: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000 };
-      p?.resolve();
+      fetch(CONFIG.DRIVE_API.replace('/drive/v3', '/oauth2/v3/userinfo'), { headers: { Authorization: `Bearer ${token.v}` } })
+        .then(x => x.json())
+        .then(u => { token.email = (u.email || '').toLowerCase(); sessionStorage.setItem(KEY, JSON.stringify(token)); p?.resolve(token.email); })
+        .catch(e => p?.reject(e));
     },
     error_callback: e => {
       const p = pending; pending = null;
@@ -38,8 +42,26 @@ export function signIn(prompt = '') {
   });
 }
 
+export const email = () => (signedIn() ? token.email : '');
+
+async function sha256(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+export async function isAdmin() {
+  if (!signedIn() || !token.email) return false;
+  return (CONFIG.ADMIN_EMAIL_SHA256 || []).includes(await sha256(token.email));
+}
+
+export function signOut() {
+  if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token.v, () => { });
+  token = null;
+  sessionStorage.removeItem(KEY);
+}
+
 async function call(url, opts = {}) {
-  if (!signedIn()) await signIn();
+  if (!signedIn()) throw new Error('your sign-in has run out. Reload the page and sign in again');
   const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token.v}`, ...(opts.headers || {}) } });
   if (!r.ok) {
     let msg = `Drive said ${r.status}`;
