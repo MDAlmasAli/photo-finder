@@ -38,13 +38,23 @@ async function driveError(res) {
   return e;
 }
 
+// Also accepts names like "faces-index (1).json" that browsers give repeat downloads.
+function isIndexName(name) {
+  const base = CONFIG.INDEX_FILE_NAME.replace(/\.json$/, '');
+  return name.startsWith(base) && name.toLowerCase().endsWith('.json');
+}
+
+function newest(f) {
+  return [f.createdTime || '', f.modifiedTime || ''].sort().pop();
+}
+
 async function listChildren(folderId) {
   const out = [];
   let pageToken = '';
   do {
     const res = await api('files', {
       q: `'${folderId}' in parents and trashed=false`,
-      fields: 'nextPageToken,files(id,name,mimeType,size,thumbnailLink,modifiedTime)',
+      fields: 'nextPageToken,files(id,name,mimeType,size,thumbnailLink,modifiedTime,createdTime)',
       pageSize: '1000',
       supportsAllDrives: 'true',
       includeItemsFromAllDrives: 'true',
@@ -70,8 +80,8 @@ export async function listFolder(folderId, onProgress = () => { }) {
         if (f.depth < 3) queue.push({ id: k.id, path: f.path + k.name + '/', depth: f.depth + 1 });
       } else if (k.mimeType?.startsWith('image/')) {
         images.push({ ...k, path: f.path + k.name });
-      } else if (k.name === CONFIG.INDEX_FILE_NAME && f.depth === 0) {
-        if (!indexFile || k.modifiedTime > indexFile.modifiedTime) indexFile = k;
+      } else if (isIndexName(k.name) && f.depth === 0) {
+        if (!indexFile || newest(k) > newest(indexFile)) indexFile = k;
       }
     }
     onProgress(images.length);
