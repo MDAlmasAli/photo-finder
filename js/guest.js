@@ -3,6 +3,7 @@ import { listFolder, fetchFile, fetchJson, thumbUrl, viewUrl, parseFolderId, key
 import { loadModels, loadImage, selfieFace, matchPhotos } from './faces.js';
 import { $, show, hide, saveBlob, loadScript, humanSize } from './ui.js';
 import * as server from './server.js';
+import { openEditor } from './editor.js';
 
 const params = new URLSearchParams(location.search);
 const folderId = parseFolderId(params.get('f') || CONFIG.DEFAULT_FOLDER_ID);
@@ -298,10 +299,10 @@ $('#allBtn').onclick = () => {
   updatePicks();
 };
 $('#viewerPick').onclick = () => togglePick(shown[viewerAt].file.id);
-document.querySelectorAll('.chips button').forEach(b => {
+document.querySelectorAll('.chips button[data-level]').forEach(b => {
   b.onclick = () => {
     level = b.dataset.level;
-    document.querySelectorAll('.chips button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.chips button[data-level]').forEach(x => x.classList.toggle('on', x === b));
     render();
   };
 });
@@ -309,6 +310,15 @@ $('.v-close').onclick = closeViewer;
 $('.v-prev').onclick = () => openViewer(viewerAt - 1);
 $('.v-next').onclick = () => openViewer(viewerAt + 1);
 $('#viewerDl').onclick = downloadOne;
+$('#viewerEdit').onclick = () => {
+  const p = shown[viewerAt];
+  openEditor({
+    name: p.file.name,
+    title,
+    getBlob: () => (SERVER ? server.thumb(p.item, 1600).then(u => fetch(u)).then(r => r.blob())
+      : fetch(thumbUrl(p.file, 2048), { referrerPolicy: 'no-referrer' }).then(r => { if (!r.ok) throw new Error('no preview'); return r.blob(); }).catch(() => fetchFile(p.file.id))),
+  });
+};
 $('#viewer').addEventListener('click', e => { if (e.target.id === 'viewer') closeViewer(); });
 document.addEventListener('keydown', e => {
   if ($('#viewer').hidden) return;

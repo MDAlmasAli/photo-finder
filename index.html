@@ -74,8 +74,36 @@
     <div class="v-bar">
       <span id="viewerName"></span>
       <button id="viewerPick" class="btn">Select</button>
+      <button id="viewerEdit" class="btn">Edit</button>
       <button id="viewerDl" class="btn btn-primary">Download original</button>
       <a id="viewerDrive" class="btn" target="_blank" rel="noopener">Open in Drive</a>
+    </div>
+  </div>
+
+  <div id="editor" class="editor" hidden>
+    <div class="ed-top">
+      <b>Edit photo</b>
+      <button id="edClose" class="btn small">Close</button>
+    </div>
+    <div class="ed-stage">
+      <p id="edStatus">Getting the photo…</p>
+      <canvas id="edCanvas" hidden></canvas>
+    </div>
+    <div class="ed-tools">
+      <div class="ed-row">
+        <button id="edEnhance" class="toggle on">Enhance</button>
+        <button id="edFrame" class="toggle on">LUCC frame</button>
+      </div>
+      <div id="edRatio" class="chips">
+        <button data-r="orig" class="on">Original</button>
+        <button data-r="square">Square</button>
+        <button data-r="post">Post 4:5</button>
+        <button data-r="story">Story</button>
+      </div>
+      <div class="ed-row">
+        <button id="edSave" class="btn btn-primary">Download edited</button>
+        <button id="edShare" class="btn" hidden>Share</button>
+      </div>
     </div>
   </div>
 
