@@ -180,7 +180,7 @@ function render() {
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
     img.alt = p.file.name;
-    if (SERVER) server.thumb(p.item, 500).then(u => { img.src = u; }).catch(() => t.classList.add('noimg'));
+    if (SERVER) server.thumb(p.item, 400).then(u => { img.src = u; }).catch(() => t.classList.add('noimg'));
     else img.src = thumbUrl(p.file, 500);
     img.onclick = () => openViewer(i);
     const pick = document.createElement('button');
@@ -216,7 +216,7 @@ function openViewer(i) {
   const p = shown[viewerAt];
   if (SERVER) {
     $('#viewerImg').removeAttribute('src');
-    server.thumb(p.item, 500).then(u => { if (shown[viewerAt] === p && !$('#viewerImg').src) $('#viewerImg').src = u; }).catch(() => { });
+    server.thumb(p.item, 400).then(u => { if (shown[viewerAt] === p && !$('#viewerImg').src) $('#viewerImg').src = u; }).catch(() => { });
     server.thumb(p.item, 1600).then(u => { if (shown[viewerAt] === p) $('#viewerImg').src = u; }).catch(() => { });
   } else $('#viewerImg').src = thumbUrl(p.file, 1600);
   $('#viewerName').textContent = `${viewerAt + 1} / ${shown.length}`;

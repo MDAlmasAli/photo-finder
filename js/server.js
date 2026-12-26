@@ -37,19 +37,25 @@ export function thumb(item, size) {
 async function flush(size) {
   const q = queues.get(size) || [];
   queues.delete(size);
-  for (let i = 0; i < q.length; i += 6) {
-    const batch = q.slice(i, i + 6);
-    try {
-      const { thumbs } = await call({ op: 'thumbs', s: size, items: batch.map(b => b.item) });
-      for (const b of batch) {
-        const t = thumbs.find(x => x.id === b.item.id);
-        if (t?.b64) b.resolve(URL.createObjectURL(await toBlob(t.b64)));
-        else b.reject(new Error('No preview'));
+  const batches = [];
+  for (let i = 0; i < q.length; i += 6) batches.push(q.slice(i, i + 6));
+  let next = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const batch = batches[next++];
+      try {
+        const { thumbs } = await call({ op: 'thumbs', s: size, items: batch.map(b => b.item) });
+        for (const b of batch) {
+          const t = thumbs.find(x => x.id === b.item.id);
+          if (t?.b64) b.resolve(URL.createObjectURL(await toBlob(t.b64)));
+          else b.reject(new Error('No preview'));
+        }
+      } catch (e) {
+        batch.forEach(b => b.reject(e));
       }
-    } catch (e) {
-      batch.forEach(b => b.reject(e));
     }
-  }
+  };
+  await Promise.all([worker(), worker(), worker()]);
 }
 
 export async function original(item) {

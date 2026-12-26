@@ -22,7 +22,7 @@ export const CONFIG = {
 
   // Private photo server (Google Apps Script web app URL). When set, guests never touch Drive directly
   // and the Drive folder can stay private. See server/README.md.
-  PHOTO_SERVER: '',
+  PHOTO_SERVER: 'https://script.google.com/macros/s/AKfycbwNMNuRoLyVDmaWYZuGxngBTIWRsM1hJ5UPBkdNThqIV-OEfDBDxx3BNUkgf9TTuqXVBA/exec',
 
   INDEX_FILE_NAME: 'faces-index.json',
   DRIVE_API: 'https://www.googleapis.com/drive/v3',
