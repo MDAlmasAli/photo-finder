@@ -19,6 +19,7 @@ let selfie = null;
 let level = 'normal';
 let shown = [];
 let viewerAt = 0;
+const picked = new Set();
 
 $('#title').textContent = title;
 document.title = title;
@@ -130,7 +131,6 @@ function render() {
   shown.sort((a, b) => a.file.path.localeCompare(b.file.path, undefined, { numeric: true }));
   const n = shown.length;
   $('#resultTitle').textContent = n ? `We found ${n} photo${n > 1 ? 's' : ''} of you` : 'No photos found yet';
-  $('#zipBtn').disabled = !n;
   const grid = $('#grid');
   grid.innerHTML = '';
   if (!n) {
@@ -141,17 +141,41 @@ function render() {
     return;
   }
   shown.forEach((p, i) => {
-    const b = document.createElement('button');
-    b.className = 'tile';
+    const t = document.createElement('div');
+    t.className = 'tile';
+    t.dataset.id = p.file.id;
     const img = document.createElement('img');
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
     img.alt = p.file.name;
     img.src = thumbUrl(p.file, 500);
-    b.append(img);
-    b.onclick = () => openViewer(i);
-    grid.append(b);
+    img.onclick = () => openViewer(i);
+    const pick = document.createElement('button');
+    pick.className = 'pick';
+    pick.setAttribute('aria-label', 'Select photo');
+    pick.onclick = () => togglePick(p.file.id);
+    t.append(img, pick);
+    grid.append(t);
   });
+  updatePicks();
+}
+
+function togglePick(id, on = !picked.has(id)) {
+  if (on) picked.add(id); else picked.delete(id);
+  updatePicks();
+}
+
+function updatePicks() {
+  for (const id of [...picked]) if (!shown.some(p => p.file.id === id)) picked.delete(id);
+  document.querySelectorAll('.tile').forEach(t => t.classList.toggle('picked', picked.has(t.dataset.id)));
+  const n = picked.size;
+  $('#selBtn').disabled = !n;
+  $('#selBtn').textContent = n ? `Download ${n} original${n > 1 ? 's' : ''}` : 'Download selected';
+  $('#allBtn').textContent = n && n === shown.length ? 'Clear selection' : 'Select all';
+  $('#allBtn').disabled = !shown.length;
+  if (!$('#viewer').hidden && shown[viewerAt]) {
+    $('#viewerPick').textContent = picked.has(shown[viewerAt].file.id) ? '✓ Selected' : 'Select';
+  }
 }
 
 function openViewer(i) {
@@ -161,6 +185,7 @@ function openViewer(i) {
   $('#viewerName').textContent = `${viewerAt + 1} / ${shown.length}`;
   $('#viewerDrive').href = viewUrl(p.file);
   show('#viewer');
+  updatePicks();
   document.body.classList.add('noscroll');
 }
 
@@ -181,22 +206,29 @@ async function downloadOne() {
     window.open(viewUrl(p.file), '_blank', 'noopener');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Download';
+    btn.textContent = 'Download original';
   }
 }
 
-async function downloadAll() {
-  const list = shown.slice();
-  const total = list.reduce((s, p) => s + Number(p.file.size || 0), 0);
-  if (total > 400e6 && !confirm(`These photos are about ${humanSize(total)}. Download them all as one file?`)) return;
-  const btn = $('#zipBtn');
+async function downloadPicked() {
+  const list = shown.filter(p => picked.has(p.file.id));
+  if (!list.length) return;
+  const btn = $('#selBtn');
   btn.disabled = true;
   try {
+    if (list.length === 1) {
+      $('#zipStatus').textContent = 'Getting the original photo…';
+      saveBlob(await fetchFile(list[0].file.id), list[0].file.name);
+      $('#zipStatus').textContent = 'Done. Check your downloads.';
+      return;
+    }
+    const total = list.reduce((s, p) => s + Number(p.file.size || 0), 0);
+    if (total > 400e6 && !confirm(`These ${list.length} originals are about ${humanSize(total)}. Download them as one zip file?`)) return;
     await loadScript('vendor/jszip.min.js');
     const zip = new window.JSZip();
     const names = new Set();
     for (let i = 0; i < list.length; i++) {
-      $('#zipStatus').textContent = `Getting photo ${i + 1} of ${list.length}…`;
+      $('#zipStatus').textContent = `Getting original ${i + 1} of ${list.length}…`;
       let name = list[i].file.name;
       while (names.has(name)) name = name.replace(/(\.\w+)?$/, '_1$1');
       names.add(name);
@@ -208,16 +240,24 @@ async function downloadAll() {
     $('#zipStatus').textContent = 'Done. Check your downloads.';
   } catch (e) {
     console.error(e);
-    $('#zipStatus').textContent = 'Download stopped. Please try again, or save photos one by one.';
+    $('#zipStatus').textContent = 'Download stopped. Google Drive may be busy: try again in a while, or open the photo in Drive.';
   } finally {
     btn.disabled = false;
+    updatePicks();
   }
 }
 
 $('#selfieCam').addEventListener('change', onSelfie);
 $('#selfieFile').addEventListener('change', onSelfie);
 $('#againBtn').onclick = () => { hide('#results'); hide('#errorBox'); show('#selfieStep'); };
-$('#zipBtn').onclick = downloadAll;
+$('#selBtn').onclick = downloadPicked;
+$('#allBtn').onclick = () => {
+  const all = picked.size === shown.length;
+  picked.clear();
+  if (!all) shown.forEach(p => picked.add(p.file.id));
+  updatePicks();
+};
+$('#viewerPick').onclick = () => togglePick(shown[viewerAt].file.id);
 document.querySelectorAll('.chips button').forEach(b => {
   b.onclick = () => {
     level = b.dataset.level;
@@ -245,5 +285,5 @@ $('#viewer').addEventListener('touchend', e => {
   touchX = null;
 });
 
-window.wpfGuest = { get shown() { return shown; }, get photos() { return photos; } };
+window.wpfGuest = { get shown() { return shown; }, get photos() { return photos; }, picked };
 start();

@@ -6,10 +6,10 @@ export const CONFIG = {
   DEFAULT_FOLDER_ID: '',
 
   // Shown on the guest page when the link has no ?t= title.
-  DEFAULT_TITLE: 'Find your wedding photos',
+  DEFAULT_TITLE: 'Find your LUCC event photos',
 
-  // Studio name shown in the footer.
-  STUDIO_NAME: '',
+  // Shown in the footer and on the QR card as "Photos by ...".
+  STUDIO_NAME: 'LUCC',
 
   // Lower = stricter. guests can switch to Strict (-0.05) or Loose (+0.06).
   MATCH_THRESHOLD: 0.5,

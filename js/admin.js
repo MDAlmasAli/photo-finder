@@ -228,10 +228,11 @@ function updateLink() {
   drawQr(ok ? guestUrl() : '');
 }
 
-function drawQr(url) {
+async function drawQr(url) {
+  await Promise.all(["700 64px 'Space Grotesk'", "600 54px Inter", "400 38px Inter"].map(f => document.fonts?.load(f).catch(() => { })));
   const c = $('#qr');
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#fffaf3';
+  ctx.fillStyle = '#0a1230';
   ctx.fillRect(0, 0, c.width, c.height);
   if (!url) return;
   const qr = qrcode(0, 'M');
@@ -242,17 +243,20 @@ function drawQr(url) {
   const ox = (c.width - q) / 2, oy = 250;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(ox, oy, q, q);
-  ctx.fillStyle = '#2a1016';
+  ctx.fillStyle = '#070c1d';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) ctx.fillRect(ox + (k + 4) * cell, oy + (r + 4) * cell, cell, cell);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#5b1f2e';
-  ctx.font = '600 64px Georgia, serif';
-  wrapText(ctx, $('#titleInput').value.trim() || CONFIG.DEFAULT_TITLE, c.width / 2, 140, 1080, 72);
-  ctx.fillStyle = '#2a1016';
-  ctx.font = '600 54px system-ui, sans-serif';
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = "600 30px 'Space Grotesk', sans-serif";
+  ctx.fillText('LUCC · LEADING UNIVERSITY COMPUTER CLUB', c.width / 2, 70);
+  ctx.fillStyle = '#edf2fc';
+  ctx.font = "700 64px 'Space Grotesk', sans-serif";
+  wrapText(ctx, $('#titleInput').value.trim() || CONFIG.DEFAULT_TITLE, c.width / 2, 160, 1080, 72);
+  ctx.fillStyle = '#22d3ee';
+  ctx.font = '600 54px Inter, system-ui, sans-serif';
   ctx.fillText('Scan to find your photos', c.width / 2, oy + q + 110);
-  ctx.fillStyle = '#7a6a60';
-  ctx.font = '38px system-ui, sans-serif';
+  ctx.fillStyle = '#97a6cc';
+  ctx.font = '38px Inter, system-ui, sans-serif';
   ctx.fillText('Take a selfie · see every photo you are in', c.width / 2, oy + q + 175);
   if (CONFIG.STUDIO_NAME) ctx.fillText(`Photos by ${CONFIG.STUDIO_NAME}`, c.width / 2, c.height - 60);
 }

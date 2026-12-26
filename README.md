@@ -1,6 +1,6 @@
-# Wedding Photo Finder
+# LUCC Event Photo Finder
 
-Guests scan a QR code, take a selfie, and see only the photos they are in, single and group. Photos stay in your Google Drive. Everything is free: Google Drive, a Google API key, and free static hosting.
+Event guests scan a QR code, take a selfie, and see only the photos they are in, single and group. Photos stay in your Google Drive. Everything is free: Google Drive, a Google API key, and free static hosting.
 
 - **index.html** – the guest page (what the QR code opens)
 - **admin.html** – your page: scan faces, make the face list, make the QR card
@@ -35,15 +35,15 @@ Face matching uses [face-api.js](https://github.com/vladmandic/face-api) (MIT li
    - **API restrictions → Restrict key →** tick only **Google Drive API**.
    - **Application restrictions → Websites**, add your site address once you know it (step 3), for example `https://yourname.github.io/*`. While testing on your laptop also add `http://localhost:8000/*`.
    - **Save.**
-6. Open `config.js` and paste the key in `API_KEY`. Put your studio name in `STUDIO_NAME` if you want it on the page and the QR card.
+6. Open `config.js` and paste the key in `API_KEY`. `STUDIO_NAME` (now `LUCC`) shows on the page footer and the QR card.
 
-No billing account or card is needed. The Drive API is free and the daily limit is far above what a wedding needs.
+No billing account or card is needed. The Drive API is free and the daily limit is far above what an event needs.
 
 > The key is visible to anyone who opens the site. That is normal for this kind of key. The restrictions above make sure it only works for the Drive API and only from your website.
 
 ## Step 2: Put the photos in Drive
 
-1. In Google Drive, make a folder for the event, for example `Rafi-Nusrat-2027`. Subfolders (Holud, Wedding, Reception) are fine, up to 3 levels deep.
+1. In Google Drive, make a folder for the event, for example `LUCC-Freshers-2026`. Subfolders (Day 1, Day 2, Prize giving) are fine, up to 3 levels deep.
 2. Upload the photos (JPG or PNG). Export from Lightroom at around 2000–3000 px on the long side: guests get good photos and downloads are faster on mobile data.
 3. Right-click the folder → **Share → General access → Anyone with the link → Viewer**.
 4. Copy the folder link.
@@ -82,7 +82,7 @@ Use Chrome on a laptop or desktop for this.
 
 ## Step 5: Make the QR code
 
-1. In **4 Guest link and QR code**, type the event title, for example `Rafi & Nusrat's Wedding`.
+1. In **4 Guest link and QR code**, type the event title, for example `LUCC Fresher's Reception 2026`.
 2. Press **Download QR card (PNG)**. Print it for the tables, or send it in the WhatsApp or Facebook group with the guest link.
 3. Press **Open guest page** and try it with your own selfie before you share it.
 
@@ -90,13 +90,13 @@ One deployed site works for every event: each QR code carries its own folder, as
 
 ---
 
-## Using it at a wedding
+## Using it at an event
 
 - Upload and scan the same night or next day, then send the link. Guests are most excited right after the event.
 - Tell guests: "Scan, tap **Take a selfie**, face the camera in good light, no sunglasses."
 - If someone gets too few photos, they can tap **Loose**. If they see other people, **Strict**.
 - A guest who finds nothing can try another selfie, or a clear photo of themselves from their gallery.
-- Kids and people with their face turned away or covered may be missed. That is a limit of face matching. Share the full folder with the families if they want everything.
+- Kids and people with their face turned away or covered may be missed. That is a limit of face matching. Share the full folder if someone wants everything.
 
 ## Good to know
 
