@@ -1,0 +1,20 @@
+// Edit these two lines before you host the app. See README.md.
+export const CONFIG = {
+  API_KEY: 'PASTE_YOUR_GOOGLE_API_KEY_HERE',
+
+  // Optional: a default Drive folder. Guest links can also carry ?f=FOLDER_ID.
+  DEFAULT_FOLDER_ID: '',
+
+  // Shown on the guest page when the link has no ?t= title.
+  DEFAULT_TITLE: 'Find your wedding photos',
+
+  // Studio name shown in the footer.
+  STUDIO_NAME: '',
+
+  // Lower = stricter. guests can switch to Strict (-0.05) or Loose (+0.06).
+  MATCH_THRESHOLD: 0.5,
+
+  INDEX_FILE_NAME: 'faces-index.json',
+  DRIVE_API: 'https://www.googleapis.com/drive/v3',
+  MODELS_URL: './models',
+};

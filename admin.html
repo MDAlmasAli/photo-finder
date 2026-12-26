@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Photographer setup · Photo finder</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="admin">
+  <header class="hero small">
+    <p class="eyebrow">Photographer setup</p>
+    <h1>Prepare an event</h1>
+    <p class="lead">Scan the faces once, upload one file to Drive, then share the QR code.</p>
+  </header>
+
+  <main class="wrap">
+    <p id="keyWarn" class="card error" hidden>The Google API key is missing. Open <b>config.js</b> and paste your key first (see README).</p>
+
+    <section class="card">
+      <h2><span class="num">1</span> Drive folder</h2>
+      <p class="muted">Upload the event photos to a Google Drive folder, share it as <b>Anyone with the link · Viewer</b>, then paste the folder link here.</p>
+      <div class="row">
+        <input id="folderInput" type="text" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off">
+        <button id="checkBtn" class="btn">Check folder</button>
+      </div>
+      <p id="folderInfo" class="muted"></p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> Scan faces</h2>
+      <div class="opts">
+        <label><input type="radio" name="src" value="local" checked> Photos on this computer <span class="muted">(fastest: pick the same folder you uploaded)</span></label>
+        <label><input type="radio" name="src" value="drive"> Photos in the Drive folder <span class="muted">(no copy needed, slower)</span></label>
+      </div>
+      <label id="localPick" class="btn">
+        <input id="localFiles" type="file" accept="image/*" webkitdirectory multiple hidden>
+        Choose photo folder
+      </label>
+      <span id="localInfo" class="muted"></span>
+      <details>
+        <summary>Options</summary>
+        <div class="opts">
+          <label><input id="groupMode" type="checkbox" checked> Group photo mode <span class="muted">(finds small faces in big group shots; about 3× slower)</span></label>
+          <label>Scan size
+            <select id="maxSide">
+              <option value="1280">1280 px (fast)</option>
+              <option value="1600" selected>1600 px (recommended)</option>
+              <option value="2048">2048 px (best for huge groups)</option>
+            </select>
+          </label>
+          <label><input id="keepOld" type="checkbox" checked> Keep photos already in the old face list <span class="muted">(only new photos are scanned)</span></label>
+          <label class="btn small">
+            <input id="oldIndexFile" type="file" accept=".json,application/json" hidden>
+            Load an old face list from this computer
+          </label>
+          <span id="oldInfo" class="muted"></span>
+        </div>
+      </details>
+      <div class="row">
+        <button id="startBtn" class="btn btn-primary">Start scanning</button>
+        <button id="pauseBtn" class="btn" disabled>Pause</button>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+      <p id="progressText" class="muted"></p>
+      <details id="logBox" hidden><summary>Problems</summary><ul id="log"></ul></details>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span> Save the face list</h2>
+      <p class="muted">Download <b>faces-index.json</b> and upload it into the <b>same Drive folder</b> (top level, not a subfolder). If an old one is there, delete it first.</p>
+      <button id="saveBtn" class="btn btn-primary" disabled>Download faces-index.json</button>
+      <span id="saveInfo" class="muted"></span>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">4</span> Guest link and QR code</h2>
+      <div class="row">
+        <input id="titleInput" type="text" placeholder="Event title, e.g. Rafi &amp; Nusrat's Wedding">
+      </div>
+      <div class="row">
+        <input id="guestLink" type="text" readonly>
+        <button id="copyBtn" class="btn">Copy</button>
+      </div>
+      <canvas id="qr" width="1200" height="1400" class="qr"></canvas>
+      <div class="row">
+        <button id="qrBtn" class="btn btn-primary" disabled>Download QR card (PNG)</button>
+        <a id="openGuest" class="btn" target="_blank" rel="noopener">Open guest page</a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

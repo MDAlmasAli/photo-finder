@@ -1,0 +1,245 @@
+import { CONFIG } from '../config.js';
+import { listFolder, fetchFile, fetchJson, thumbUrl, viewUrl, parseFolderId, keyMissing } from './drive.js';
+import { loadModels, loadImage, selfieFace, rankPhotos } from './faces.js';
+import { $, show, hide, saveBlob, loadScript, humanSize } from './ui.js';
+
+const params = new URLSearchParams(location.search);
+const folderId = parseFolderId(params.get('f') || CONFIG.DEFAULT_FOLDER_ID);
+const title = params.get('t') || CONFIG.DEFAULT_TITLE;
+const LEVELS = { strict: CONFIG.MATCH_THRESHOLD - 0.05, normal: CONFIG.MATCH_THRESHOLD, loose: CONFIG.MATCH_THRESHOLD + 0.06 };
+
+let photos = [];
+let totalPhotos = 0;
+let ranked = [];
+let level = 'normal';
+let shown = [];
+let viewerAt = 0;
+
+$('#title').textContent = title;
+document.title = title;
+if (CONFIG.STUDIO_NAME) $('#footer').textContent = `Photos by ${CONFIG.STUDIO_NAME}`;
+
+function fail(msg) {
+  hide('#status');
+  const box = $('#errorBox');
+  box.textContent = msg;
+  show(box);
+}
+
+async function start() {
+  if (keyMissing()) return fail('This page is not set up yet: the Google API key is missing in config.js.');
+  if (!folderId) return fail('This link has no photo folder. Please scan the QR code again.');
+  try {
+    const models = loadModels('selfie');
+    $('#statusText').textContent = 'Getting the photo list…';
+    const { images, indexFile } = await listFolder(folderId, n => {
+      $('#statusText').textContent = `Getting the photo list… ${n}`;
+    });
+    if (!indexFile) return fail('The photos are not ready for searching yet. Please try again a little later.');
+    $('#statusText').textContent = 'Loading the face list…';
+    const index = await fetchJson(indexFile.id);
+    const linked = linkIndex(index, images);
+    photos = linked.withFaces;
+    totalPhotos = linked.indexed;
+    const notIndexed = images.length - linked.indexed;
+    if (notIndexed > 0) {
+      $('#newNote').textContent = notIndexed === 1 ? '1 newer photo is not searchable yet.' : `${notIndexed} newer photos are not searchable yet.`;
+      show('#newNote');
+    }
+    $('#statusText').textContent = 'Loading the face finder…';
+    await models;
+    hide('#status');
+    $('#photoCount').textContent = `${totalPhotos} photos to search`;
+    show('#selfieStep');
+  } catch (e) {
+    console.error(e);
+    fail(e.message || 'Something went wrong. Please reload the page.');
+  }
+}
+
+// Ties each face-list entry to its file in Drive, by id first, then by path or name.
+function linkIndex(index, images) {
+  const byId = new Map(images.map(f => [f.id, f]));
+  const byPath = new Map(images.map(f => [f.path, f]));
+  const byName = new Map();
+  for (const f of images) byName.set(f.name, byName.has(f.name) ? null : f);
+  const out = [];
+  const used = new Set();
+  for (const p of index.photos || []) {
+    const file = (p.id && byId.get(p.id)) || byPath.get(p.n) || byName.get(p.n.split('/').pop());
+    if (!file || used.has(file.id)) continue;
+    used.add(file.id);
+    if (p.f?.length) out.push({ ...p, file });
+  }
+  return { withFaces: out, indexed: used.size };
+}
+
+async function onSelfie(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  hide('#selfieStep'); hide('#results'); hide('#errorBox');
+  $('#facePreview').removeAttribute('src');
+  $('#workingText').textContent = 'Finding your face…';
+  show('#working');
+  try {
+    const canvas = await loadImage(file, 1024);
+    const face = await selfieFace(canvas);
+    if (!face) {
+      hide('#working');
+      show('#selfieStep');
+      const box = $('#errorBox');
+      box.textContent = 'No face found in that photo. Try again closer to the camera, in good light.';
+      show(box);
+      return;
+    }
+    const crop = cropFace(canvas, face.box);
+    $('#facePreview').src = crop;
+    $('#faceSmall').src = crop;
+    $('#workingText').textContent = `Looking through ${totalPhotos} photos…`;
+    await new Promise(r => setTimeout(r, 30));
+    ranked = rankPhotos(photos, face.d);
+    hide('#working');
+    render();
+    show('#results');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (err) {
+    console.error(err);
+    hide('#working');
+    show('#selfieStep');
+    fail(err.message || 'Could not read that photo.');
+  }
+}
+
+function cropFace(canvas, box) {
+  const pad = box.width * 0.35;
+  const s = Math.max(box.width, box.height) + pad * 2;
+  const c = document.createElement('canvas');
+  c.width = c.height = 240;
+  c.getContext('2d').drawImage(canvas, box.x + box.width / 2 - s / 2, box.y + box.height / 2 - s / 2, s, s, 0, 0, 240, 240);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+function render() {
+  const t = LEVELS[level];
+  shown = ranked.filter(r => r.dist < t).map(r => r.photo);
+  shown.sort((a, b) => a.file.path.localeCompare(b.file.path, undefined, { numeric: true }));
+  const n = shown.length;
+  $('#resultTitle').textContent = n ? `We found ${n} photo${n > 1 ? 's' : ''} of you` : 'No photos found yet';
+  $('#zipBtn').disabled = !n;
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  if (!n) {
+    const p = document.createElement('p');
+    p.className = 'muted center-text';
+    p.textContent = level === 'loose' ? 'Try another selfie with your face straight to the camera.' : 'Try "Loose", or take another selfie.';
+    grid.append(p);
+    return;
+  }
+  shown.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'tile';
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    img.alt = p.file.name;
+    img.src = thumbUrl(p.file, 500);
+    b.append(img);
+    b.onclick = () => openViewer(i);
+    grid.append(b);
+  });
+}
+
+function openViewer(i) {
+  viewerAt = (i + shown.length) % shown.length;
+  const p = shown[viewerAt];
+  $('#viewerImg').src = thumbUrl(p.file, 1600);
+  $('#viewerName').textContent = `${viewerAt + 1} / ${shown.length}`;
+  $('#viewerDrive').href = viewUrl(p.file);
+  show('#viewer');
+  document.body.classList.add('noscroll');
+}
+
+function closeViewer() {
+  hide('#viewer');
+  $('#viewerImg').removeAttribute('src');
+  document.body.classList.remove('noscroll');
+}
+
+async function downloadOne() {
+  const p = shown[viewerAt];
+  const btn = $('#viewerDl');
+  btn.disabled = true;
+  btn.textContent = 'Downloading…';
+  try {
+    saveBlob(await fetchFile(p.file.id), p.file.name);
+  } catch (e) {
+    window.open(viewUrl(p.file), '_blank', 'noopener');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Download';
+  }
+}
+
+async function downloadAll() {
+  const list = shown.slice();
+  const total = list.reduce((s, p) => s + Number(p.file.size || 0), 0);
+  if (total > 400e6 && !confirm(`These photos are about ${humanSize(total)}. Download them all as one file?`)) return;
+  const btn = $('#zipBtn');
+  btn.disabled = true;
+  try {
+    await loadScript('vendor/jszip.min.js');
+    const zip = new window.JSZip();
+    const names = new Set();
+    for (let i = 0; i < list.length; i++) {
+      $('#zipStatus').textContent = `Getting photo ${i + 1} of ${list.length}…`;
+      let name = list[i].file.name;
+      while (names.has(name)) name = name.replace(/(\.\w+)?$/, '_1$1');
+      names.add(name);
+      zip.file(name, await fetchFile(list[i].file.id));
+    }
+    $('#zipStatus').textContent = 'Making the zip file…';
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    saveBlob(blob, `${title.replace(/[^\w\- ]+/g, '').trim() || 'photos'}.zip`);
+    $('#zipStatus').textContent = 'Done. Check your downloads.';
+  } catch (e) {
+    console.error(e);
+    $('#zipStatus').textContent = 'Download stopped. Please try again, or save photos one by one.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('#selfieCam').addEventListener('change', onSelfie);
+$('#selfieFile').addEventListener('change', onSelfie);
+$('#againBtn').onclick = () => { hide('#results'); hide('#errorBox'); show('#selfieStep'); };
+$('#zipBtn').onclick = downloadAll;
+document.querySelectorAll('.chips button').forEach(b => {
+  b.onclick = () => {
+    level = b.dataset.level;
+    document.querySelectorAll('.chips button').forEach(x => x.classList.toggle('on', x === b));
+    render();
+  };
+});
+$('.v-close').onclick = closeViewer;
+$('.v-prev').onclick = () => openViewer(viewerAt - 1);
+$('.v-next').onclick = () => openViewer(viewerAt + 1);
+$('#viewerDl').onclick = downloadOne;
+$('#viewer').addEventListener('click', e => { if (e.target.id === 'viewer') closeViewer(); });
+document.addEventListener('keydown', e => {
+  if ($('#viewer').hidden) return;
+  if (e.key === 'Escape') closeViewer();
+  if (e.key === 'ArrowLeft') openViewer(viewerAt - 1);
+  if (e.key === 'ArrowRight') openViewer(viewerAt + 1);
+});
+let touchX = null;
+$('#viewer').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+$('#viewer').addEventListener('touchend', e => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  if (Math.abs(dx) > 50) openViewer(viewerAt + (dx < 0 ? 1 : -1));
+  touchX = null;
+});
+
+window.wpfGuest = { get shown() { return shown; }, get ranked() { return ranked; }, get photos() { return photos; } };
+start();
