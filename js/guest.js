@@ -1,16 +1,21 @@
 import { CONFIG } from '../config.js';
 import { listFolder, fetchFile, fetchJson, thumbUrl, viewUrl, parseFolderId, keyMissing } from './drive.js';
-import { loadModels, loadImage, selfieFace, rankPhotos } from './faces.js';
+import { loadModels, loadImage, selfieFace, matchPhotos } from './faces.js';
 import { $, show, hide, saveBlob, loadScript, humanSize } from './ui.js';
 
 const params = new URLSearchParams(location.search);
 const folderId = parseFolderId(params.get('f') || CONFIG.DEFAULT_FOLDER_ID);
 const title = params.get('t') || CONFIG.DEFAULT_TITLE;
-const LEVELS = { strict: CONFIG.MATCH_THRESHOLD - 0.05, normal: CONFIG.MATCH_THRESHOLD, loose: CONFIG.MATCH_THRESHOLD + 0.06 };
+const T = CONFIG.MATCH_THRESHOLD;
+const LEVELS = {
+  strict: { t: T - 0.05, e: 0.36 },
+  normal: { t: T, e: 0.4 },
+  loose: { t: T + 0.06, e: 0.45 },
+};
 
 let photos = [];
 let totalPhotos = 0;
-let ranked = [];
+let selfie = null;
 let level = 'normal';
 let shown = [];
 let viewerAt = 0;
@@ -30,7 +35,7 @@ async function start() {
   if (keyMissing()) return fail('This page is not set up yet: the Google API key is missing in config.js.');
   if (!folderId) return fail('This link has no photo folder. Please scan the QR code again.');
   try {
-    const models = loadModels('selfie');
+    const models = loadModels();
     $('#statusText').textContent = 'Getting the photo list…';
     const { images, indexFile } = await listFolder(folderId, n => {
       $('#statusText').textContent = `Getting the photo list… ${n}`;
@@ -98,7 +103,7 @@ async function onSelfie(e) {
     $('#faceSmall').src = crop;
     $('#workingText').textContent = `Looking through ${totalPhotos} photos…`;
     await new Promise(r => setTimeout(r, 30));
-    ranked = rankPhotos(photos, face.d);
+    selfie = face.d;
     hide('#working');
     render();
     show('#results');
@@ -121,8 +126,7 @@ function cropFace(canvas, box) {
 }
 
 function render() {
-  const t = LEVELS[level];
-  shown = ranked.filter(r => r.dist < t).map(r => r.photo);
+  shown = matchPhotos(photos, selfie, LEVELS[level]);
   shown.sort((a, b) => a.file.path.localeCompare(b.file.path, undefined, { numeric: true }));
   const n = shown.length;
   $('#resultTitle').textContent = n ? `We found ${n} photo${n > 1 ? 's' : ''} of you` : 'No photos found yet';
@@ -241,5 +245,5 @@ $('#viewer').addEventListener('touchend', e => {
   touchX = null;
 });
 
-window.wpfGuest = { get shown() { return shown; }, get ranked() { return ranked; }, get photos() { return photos; } };
+window.wpfGuest = { get shown() { return shown; }, get photos() { return photos; } };
 start();

@@ -102,7 +102,7 @@ One deployed site works for every event: each QR code carries its own folder, as
 
 - **Privacy:** the folder is "anyone with the link", so someone who gets the folder ID could open the whole folder in Drive. This app makes finding photos easy; it does not lock the other photos away. The face list holds face numbers (no pictures) of everyone in the photos and sits in the same shared folder. Delete the folder or turn off link sharing when the event is done.
 - **Accuracy:** works best on clear, front-facing faces. Very small faces, strong side profiles, heavy makeup changes and sunglasses lower the match rate. `MATCH_THRESHOLD` in `config.js` sets the default (lower = stricter).
-- **Data use for guests:** the guest page downloads about 7 MB of face models once, plus small previews of their photos.
+- **Data use for guests:** the guest page downloads about 13 MB of face models once, plus small previews of their photos.
 - **Big folders:** built for a few thousand photos per event. The face list for 2,000 photos is roughly 2–5 MB.
 
 ## Troubleshooting

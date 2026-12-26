@@ -5,18 +5,15 @@ export { faceapi };
 
 let loading = null;
 
-// mode 'index' loads the accurate detector for big group photos,
-// mode 'selfie' loads a much smaller detector that is enough for one close face.
-export function loadModels(mode = 'selfie') {
+// The selfie uses the same detector as the scan, so both give comparable face numbers.
+export function loadModels() {
   loading ??= (async () => {
     const ok = await faceapi.tf.setBackend('webgl').catch(() => false);
     if (!ok) await faceapi.tf.setBackend('cpu');
     await faceapi.tf.ready();
     const base = CONFIG.MODELS_URL;
     await Promise.all([
-      mode === 'index'
-        ? faceapi.nets.ssdMobilenetv1.loadFromUri(base)
-        : faceapi.nets.tinyFaceDetector.loadFromUri(base),
+      faceapi.nets.ssdMobilenetv1.loadFromUri(base),
       faceapi.nets.faceLandmark68Net.loadFromUri(base),
       faceapi.nets.faceRecognitionNet.loadFromUri(base),
     ]);
@@ -55,7 +52,7 @@ function iou(a, b) {
 }
 
 async function detectOn(canvas, minSize) {
-  const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
+  const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 });
   const res = await faceapi.detectAllFaces(canvas, opts).withFaceLandmarks().withFaceDescriptors();
   return res.filter(r => r.detection.box.width >= minSize);
 }
@@ -89,17 +86,28 @@ export async function facesInPhoto(canvas, { groupMode = true, minSize = 28 } = 
   return found;
 }
 
-// Returns the biggest face in a selfie, or null.
-export async function selfieFace(canvas) {
-  let res = await faceapi.detectAllFaces(canvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 }))
+async function biggestFace(canvas) {
+  const res = await faceapi.detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 }))
     .withFaceLandmarks().withFaceDescriptors();
-  if (!res.length && faceapi.nets.ssdMobilenetv1.isLoaded) {
-    res = await faceapi.detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
-      .withFaceLandmarks().withFaceDescriptors();
-  }
   if (!res.length) return null;
   res.sort((a, b) => b.detection.box.area - a.detection.box.area);
-  return { box: res[0].detection.box, d: res[0].descriptor, count: res.length };
+  return res[0];
+}
+
+// Returns the biggest face in a selfie, or null. The descriptor is averaged with
+// the mirrored selfie, which makes it steadier against pose and lighting.
+export async function selfieFace(canvas) {
+  const main = await biggestFace(canvas);
+  if (!main) return null;
+  const flip = document.createElement('canvas');
+  flip.width = canvas.width; flip.height = canvas.height;
+  const ctx = flip.getContext('2d');
+  ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
+  ctx.drawImage(canvas, 0, 0);
+  const mirror = await biggestFace(flip);
+  const d = Float32Array.from(main.descriptor);
+  if (mirror) for (let i = 0; i < d.length; i++) d[i] = (d[i] + mirror.descriptor[i]) / 2;
+  return { box: main.detection.box, d };
 }
 
 export function encode(desc) {
@@ -127,14 +135,36 @@ export function distance(a, b) {
   return Math.sqrt(s);
 }
 
-// index.photos[i].f holds encoded descriptors. Returns every photo with its best distance.
-export function rankPhotos(photos, selfieDesc) {
-  return photos
-    .map(p => {
-      let best = Infinity;
-      for (const d of p._d || (p._d = p.f.map(decode))) best = Math.min(best, distance(d, selfieDesc));
-      return { photo: p, dist: best };
-    })
-    .filter(r => r.dist < 1)
-    .sort((a, b) => a.dist - b.dist);
+function facesOf(p) {
+  return p._d || (p._d = p.f.map(decode));
+}
+
+// Finds the guest's photos in two rounds. Round 1 compares the selfie with every face.
+// Round 2 compares the faces found in round 1 with the rest, because two event photos
+// of the same person look more alike than a phone selfie and a camera photo do.
+export function matchPhotos(photos, selfie, { t = 0.5, e = 0.4, rounds = 2 } = {}) {
+  const hits = new Map();
+  const anchors = [];
+  for (const p of photos) {
+    let best = Infinity, bestFace = null;
+    for (const d of facesOf(p)) {
+      const x = distance(d, selfie);
+      if (x < best) { best = x; bestFace = d; }
+    }
+    p._self = best;
+    if (best < t) { hits.set(p, best); anchors.push(bestFace); }
+  }
+  for (let r = 0; r < rounds && anchors.length; r++) {
+    const fresh = [];
+    for (const p of photos) {
+      if (hits.has(p) || p._self > t + 0.12) continue;
+      for (const d of facesOf(p)) {
+        if (distance(d, selfie) > t + 0.12) continue;
+        if (anchors.some(a => distance(a, d) < e)) { hits.set(p, p._self); fresh.push(d); break; }
+      }
+    }
+    if (!fresh.length) break;
+    anchors.push(...fresh);
+  }
+  return [...hits.keys()];
 }
