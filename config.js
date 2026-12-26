@@ -15,7 +15,7 @@ export const CONFIG = {
   MATCH_THRESHOLD: 0.5,
 
   // Optional: Google sign-in client ID so the admin page saves the face list to Drive by itself.
-  OAUTH_CLIENT_ID: '',
+  OAUTH_CLIENT_ID: '412023163321-m9vk383o8752oia9qth25bflducg702j.apps.googleusercontent.com',
 
   INDEX_FILE_NAME: 'faces-index.json',
   DRIVE_API: 'https://www.googleapis.com/drive/v3',
