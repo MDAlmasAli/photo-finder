@@ -1,6 +1,6 @@
 // Edit these two lines before you host the app. See README.md.
 export const CONFIG = {
-  API_KEY: 'PASTE_YOUR_GOOGLE_API_KEY_HERE',
+  API_KEY: 'AIzaSyCz17QG7_EtJ-b8UjyZN9eAOiMUDzWQBmw',
 
   // Optional: a default Drive folder. Guest links can also carry ?f=FOLDER_ID.
   DEFAULT_FOLDER_ID: '',
