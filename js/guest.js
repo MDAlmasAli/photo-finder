@@ -314,7 +314,7 @@ $('#viewerEdit').onclick = () => {
   const p = shown[viewerAt];
   openEditor({
     name: p.file.name,
-    title,
+    title: params.get('t') || 'LUCC Event',
     getBlob: () => (SERVER ? server.thumb(p.item, 1600).then(u => fetch(u)).then(r => r.blob())
       : fetch(thumbUrl(p.file, 2048), { referrerPolicy: 'no-referrer' }).then(r => { if (!r.ok) throw new Error('no preview'); return r.blob(); }).catch(() => fetchFile(p.file.id))),
   });
